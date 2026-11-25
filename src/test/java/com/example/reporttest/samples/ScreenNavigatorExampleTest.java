@@ -5,7 +5,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import win.natur.driver.OcrDriver;
 import win.natur.driver.ScreenNavigator;
-import win.natur.driver.WindElement;
+import win.natur.driver.WinElement;
 import win.win32.driver.WinDriver;
 import win.win32.driver.WinProcess;
 import win.win32.driver.WinWindow;
@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Рабочий пример скриншот-навигации на приложении
  * {@code D:\workspace_delphi\project_34\DiasoftClient.exe}.
  *
- * <p>Демонстрирует {@link ScreenNavigator} и новый {@link WindElement} на
+ * <p>Демонстрирует {@link ScreenNavigator} и новый {@link WinElement} на
  * реальном диалоге «Образцы отчетов»:
  * <ul>
  *   <li><b>findText</b> — элемент в точке найденного текста (OCR);</li>
@@ -32,7 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *   <li><b>findByTypeNear(..., LEFT/RIGHT/ABOVE/BELOW)</b> — соседний контрол
  *       нужного типа в нужную сторону;</li>
  *   <li><b>findByImage</b> — кнопка тулбара по картинке;</li>
- *   <li>действия {@link WindElement}: position / click / doubleClick / type /
+ *   <li>действия {@link WinElement}: position / click / doubleClick / type /
  *       text / screenshot / bounds (в т.ч. задание границ через точку-финиш и
  *       высоту) и <b>detectBounds</b>.</li>
  * </ul>
@@ -70,19 +70,19 @@ class ScreenNavigatorExampleTest {
             WinDriver.sleep(600);
 
             // ===== 1. findText: элемент в точке найденного текста =========
-            WindElement anchor = nav.findText(dialog, "Сокращение");
+            WinElement anchor = nav.findText(dialog, "Сокращение");
             log.info("[EX] findText('Сокращение') -> {} pos={}",
                     anchor.bounds(), anchor.position());
             assertNotNull(anchor, "anchor 'Сокращение'");
             assertTrue(anchor.position().x > 0 && anchor.position().y > 0, "element in screen coords");
 
             // ===== 2a. STRAIGHT/EQUAL: элемент ровно в точке текста =======
-            WindElement atText = nav.findByTypeNear(dialog, "Сокращение", EDIT, ScreenNavigator.Direction.STRAIGHT);
+            WinElement atText = nav.findByTypeNear(dialog, "Сокращение", EDIT, ScreenNavigator.Direction.STRAIGHT);
             log.info("[EX] findByTypeNear('Сокращение', Edit, STRAIGHT) -> {}", atText == null ? null : atText.bounds());
             assertNotNull(atText, "STRAIGHT should find an Edit at the text point");
 
             // ===== 2b. RIGHT: пустой Edit справа от «Сокращение» ==========
-            WindElement shrt = nav.findByTypeNear(dialog, "Сокращение", EDIT, ScreenNavigator.Direction.RIGHT);
+            WinElement shrt = nav.findByTypeNear(dialog, "Сокращение", EDIT, ScreenNavigator.Direction.RIGHT);
             assertNotNull(shrt, "empty Edit to the right of 'Сокращение'");
             log.info("[EX] findByTypeNear('Сокращение', Edit, RIGHT) -> bounds={} text()='{}'",
                     shrt.bounds(), shrt.text());
@@ -90,19 +90,19 @@ class ScreenNavigatorExampleTest {
             log.info("[EX] typed into 'Сокращение': 'nrb_Pasp1trp'");
 
             // ===== 2c. RIGHT: LCLComboBox справа от «Филиал» =============
-            WindElement branch = nav.findByTypeNear(dialog, "Филиал", COMBO, ScreenNavigator.Direction.RIGHT);
+            WinElement branch = nav.findByTypeNear(dialog, "Филиал", COMBO, ScreenNavigator.Direction.RIGHT);
             assertNotNull(branch, "LCLComboBox to the right of 'Филиал'");
             log.info("[EX] findByTypeNear('Филиал', LCLComboBox, RIGHT) -> bounds={}", branch.bounds());
 
             // ===== 2d. BELOW: грид ниже фильтров ==========================
-            WindElement grid = nav.findByTypeNear(dialog, "Филиал", LIST, ScreenNavigator.Direction.BELOW);
+            WinElement grid = nav.findByTypeNear(dialog, "Филиал", LIST, ScreenNavigator.Direction.BELOW);
             assertNotNull(grid, "SysListView32 below the filter row");
             log.info("[EX] findByTypeNear('Филиал', SysListView32, BELOW) -> bounds={}", grid.bounds());
 
             // ===== 3. findByImage: кнопка тулбара по картинке =============
             Path template = saveToolbarButtonTemplate(dialog);
             log.info("[EX] template saved -> {}", template.toAbsolutePath());
-            WindElement btn = nav.findByImage(dialog, template, new Rectangle(0, 0, 400, 60), 0.6f);
+            WinElement btn = nav.findByImage(dialog, template, new Rectangle(0, 0, 400, 60), 0.6f);
             assertNotNull(btn, "toolbar button found by image");
             log.info("[EX] findByImage() -> bounds={} pos={}", btn.bounds(), btn.position());
 
@@ -115,7 +115,7 @@ class ScreenNavigatorExampleTest {
             log.info("[EX] WindElement.detectBounds() -> {} (from {})", detected, shrt.bounds());
 
             // ===== 5. двойной клик по строке грида (open report) ==========
-            WindElement row = nav.findByTypeNear(dialog, "nrb_Pasp1trp", LIST, ScreenNavigator.Direction.EQUAL);
+            WinElement row = nav.findByTypeNear(dialog, "nrb_Pasp1trp", LIST, ScreenNavigator.Direction.EQUAL);
             log.info("[EX] find row 'nrb_Pasp1trp' via EQUAL -> {}", row == null ? null : row.bounds());
 
             log.info("[EX] RESULT: findText/STRAIGHT/EQUAL/type/RIGHT/BELOW/findByImage/screenshot/detectBounds OK");

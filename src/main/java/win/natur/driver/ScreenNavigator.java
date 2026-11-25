@@ -29,14 +29,14 @@ import javax.imageio.ImageIO;
  *       icon) appear in the screenshot?</li>
  * </ol>
  *
- * <p>Every locating method returns a {@link WindElement} — the found element
+ * <p>Every locating method returns a {@link WinElement} — the found element
  * with its bounds and the standard set of actions (click / double-click / type /
  * text / screenshot / bounds).
  *
  * <p>Coordinate model: a screenshot PNG is 1:1 with the window's client pixels.
  * {@code WinWindow.rect()} gives the window's top-left on the physical screen,
  * so a screenshot point {@code (x,y)} maps to screen {@code (rect.left+x,
- * rect.top+y)}.  {@link WindElement#position()} and all click actions use that
+ * rect.top+y)}.  {@link WinElement#position()} and all click actions use that
  * mapping.
  */
 @Slf4j
@@ -61,16 +61,16 @@ public final class ScreenNavigator {
 
     /**
      * OCR the window screenshot and return the first word exactly equal to
-     * {@code text}, routed to a {@link WindElement} at the found point.
+     * {@code text}, routed to a {@link WinElement} at the found point.
      */
-    public WindElement findText(WinWindow window, String text) throws IOException {
+    public WinElement findText(WinWindow window, String text) throws IOException {
         File shot = window.screenshot(Path.of("screenshots"), "nav_find.png");
         List<OcrDriver.OcrWord> words = ocr.findByText(shot, text);
         if (words.isEmpty()) {
             throw new IllegalStateException("OCR did not find text '" + text + "' on " + window);
         }
         OcrDriver.OcrWord w = words.get(0);
-        return new WindElement(window, w.box, ocr);
+        return new WinElement(window, w.box, ocr);
     }
 
     /** All matches for text, as screenshot-coordinate boxes. */
@@ -86,25 +86,25 @@ public final class ScreenNavigator {
      * OCR-anchored text.  For {@code LEFT/RIGHT/ABOVE/BELOW} it returns the
      * nearest such control on that side; for {@code STRAIGHT/EQUAL} it returns
      * the control whose bounding box contains the anchor text point.
-     * Returns a {@link WindElement}, or null.
+     * Returns a {@link WinElement}, or null.
      */
-    public WindElement findByTypeNear(WinWindow window, String text,
-                                      String winClass, Direction direction) throws IOException {
+    public WinElement findByTypeNear(WinWindow window, String text,
+                                     String winClass, Direction direction) throws IOException {
         File shot = window.screenshot(Path.of("screenshots"), "nav_type_near.png");
         OcrDriver.OcrWord anchor = first(ocr.findByText(shot, text));
         if (anchor == null) {
             throw new IllegalStateException("OCR anchor text '" + text + "' not found on " + window);
         }
         WinWindow ctrl = findControlNear(window, anchor.box, winClass, direction);
-        return ctrl == null ? null : new WindElement(window, clientBox(ctrl, window.rect()), ocr);
+        return ctrl == null ? null : new WinElement(window, clientBox(ctrl, window.rect()), ocr);
     }
 
     /**
-     * Return a {@link WindElement} directly from an anchor box (in window-client
+     * Return a {@link WinElement} directly from an anchor box (in window-client
      * pixels).  Useful to wrap an already-known region.
      */
-    public WindElement element(WinWindow window, Rectangle box) {
-        return new WindElement(window, box, ocr);
+    public WinElement element(WinWindow window, Rectangle box) {
+        return new WinElement(window, box, ocr);
     }
 
     /**
@@ -188,10 +188,10 @@ public final class ScreenNavigator {
      * Find a reference image (a text-less control) in the screenshot.  The
      * template is loaded from a path; you can pass a search {@code region}
      * (relative to the window) to scope the scan, and a {@code minScore}
-     * (default 0.7).  Returns a {@link WindElement} at the best match, or null.
+     * (default 0.7).  Returns a {@link WinElement} at the best match, or null.
      */
-    public WindElement findByImage(WinWindow window, Path templatePath,
-                                   Rectangle region, float minScore) throws IOException {
+    public WinElement findByImage(WinWindow window, Path templatePath,
+                                  Rectangle region, float minScore) throws IOException {
         TemplateMatcher matcher = TemplateMatcher.load(templatePath);
         File shot = window.screenshot(Path.of("screenshots"), "nav_image.png");
         BufferedImage img = ImageIO.read(shot);
@@ -200,7 +200,7 @@ public final class ScreenNavigator {
             return null;
         }
         TemplateMatcher.Match m = found.get(0);
-        return new WindElement(window, new Rectangle(m.x, m.y, m.width, m.height), ocr);
+        return new WinElement(window, new Rectangle(m.x, m.y, m.width, m.height), ocr);
     }
 
     // ===== internals ======================================================

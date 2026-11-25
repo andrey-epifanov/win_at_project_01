@@ -31,6 +31,13 @@ public interface Gdi extends StdCallLibrary {
     int GetDIBits(Pointer hdc, Pointer hbm, int start, int cLines,
                   Pointer lpvBits, BITMAPINFO lpbmi, int usage);
 
+    /**
+     * BitBlt: copy a rectangular block of pixels from a source DC to a
+     * destination DC.  Used to capture the whole desktop into a memory DC.
+     */
+    boolean BitBlt(Pointer hdcDest, int xDest, int yDest, int width, int height,
+                   Pointer hdcSrc, int xSrc, int ySrc, int rop);
+
     class BITMAPINFOHEADER extends Structure {
         public int biSize;
         public int biWidth;

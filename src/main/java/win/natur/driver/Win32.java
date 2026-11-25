@@ -100,6 +100,12 @@ public interface Win32 extends StdCallLibrary {
     boolean PrintWindow(Pointer hWnd, Pointer hdc, int nFlags);
     int PW_RENDERFULLCONTENT = 0x00000002;
 
+    // Screen metrics (for a whole-desktop capture without a window handle)
+    int SM_CXSCREEN = 0;
+    int SM_CYSCREEN = 1;
+    /** GetSystemMetrics index -> screen width/height in pixels. */
+    int GetSystemMetrics(int nIndex);
+
 
 
     // Menu command helper: a menu item id sent as WM_COMMAND wParam to the window.

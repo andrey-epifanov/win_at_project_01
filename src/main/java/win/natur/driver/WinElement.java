@@ -15,10 +15,16 @@ import java.nio.file.Path;
  * WindElement — результат скриншот-навигации: координаты элемента и базовые
  * действия с ним.
  *
- * <p>Координаты хранятся в «клиентских» пикселях окна (то есть в системе
- * координат скриншота), но вся работа с мышью и скриншотами идёт в экранных
- * координатах (к ним мы прибавляем top-left видимого окна из
- * {@link WinWindow#rect()}).
+ * <p>Есть ДВА режима работы:
+ * <ul>
+ *   <li><b>оконный</b> — {@code WindElement(WinWindow, Rectangle, OcrDriver)}:
+ *       координаты в клиентских пикселях окна, маппинг на экран через
+ *       {@code window.rect()};</li>
+ *   <li><b>безоконный</b> — {@code WindElement(Rectangle, OcrDriver)} и
+ *       {@code elementAt(Rectangle, OcrDriver)}: координаты уже в ЭКРАННЫХ
+ *       пикселях (для поиска текста по всему экрану / клика по произвольным
+ *       координатам).</li>
+ * </ul>
  *
  * <p>Действия:
  * <ul>
@@ -26,53 +32,74 @@ import java.nio.file.Path;
  *       (по аналогии с Playwright {@code options.position});</li>
  *   <li>{@link #click()} / {@link #doubleClick()} — клик и двойной клик по
  *       центру элемента (реальным курсором);</li>
- *   <li>{@link #type(String)} — ввод текста в элемент (для Edit — через
- *       WM_CHAR, что надёжнее в фоновом JVM);</li>
+ *   <li>{@link #type(String)} — ввод текста в элемент;</li>
  *   <li>{@link #text()} — OCR текста из обрезанного скриншота границ;</li>
- *   <li>{@link #screenshot(Path, String)} — сохранить скриншот элементa
- *       в заданных границах;</li>
+ *   <li>{@link #screenshot(Path, String)} — сохранить скриншот элементa;</li>
  *   <li>{@link #bounds()} / {@link #withBounds(FinishPoint, int, int)} /
  *       {@link #detectBounds()} — работа с границами (в т.ч. задание через
  *       Finish + Высоту).</li>
  * </ul>
  *
- * <p>Границы (bounds) — это прямоугольник в клиентских пикселях окна. Их можно
- * задать целиком ({@link #withBounds(Rectangle)}) или через точку-финиш и
- * высоту ({@link #withBounds(FinishPoint, int)}). Метод {@link #detectBounds()}
- * пытается уточнить границы, вычислив содержащий всё содержимое прямоугольник
- * (например, убрав пустые поля по краям обрезка).
+ * <p><b>Оконный режим:</b> координаты в клиентских пикселях окна; экранные
+ * координаты = {@code window.rect().topLeft + bounds}. <b>Безоконный режим:</b>
+ * координаты в экранных пикселях; {@link #position()} возвращает их напрямую.
  */
 @Slf4j
-public final class WindElement {
+public final class WinElement {
 
-    private final WinWindow window;
+    private final WinWindow window; // may be null => screen-space bounds
     private final OcrDriver ocr;
-    private Rectangle bounds; // клиентские пиксели окна (= координаты скриншота)
+    private Rectangle bounds;
 
-    public WindElement(WinWindow window, Rectangle bounds, OcrDriver ocr) {
+    /** Оконный конструктор: bounds в клиентских пикселях окна. */
+    public WinElement(WinWindow window, Rectangle bounds, OcrDriver ocr) {
         this.window = window;
         this.ocr = ocr;
         this.bounds = new Rectangle(bounds);
     }
 
+    private WinElement(Rectangle screenBounds, OcrDriver ocr) {
+        this.window = null;
+        this.ocr = ocr;
+        this.bounds = new Rectangle(screenBounds);
+    }
+
+    /** Элемент по экранным координатам (без привязки к окну). */
+    public static WinElement elementAt(Rectangle screenBounds, OcrDriver ocr) {
+        return new WinElement(screenBounds, ocr);
+    }
+
     // ===== координаты / position =========================================
 
-    /** Экранные координаты верхнего левого угла элемента (аналог Playwright position). */
+    /**
+     * Экранные координаты верхнего левого угла элемента (аналог Playwright
+     * {@code options.position}).  В оконном режиме = окно.topLeft + bounds; в
+     * безоконном — сами bounds.
+     */
     public Position position() {
-        int[] r = window.rect();
-        return new Position(r[0] + bounds.x, r[1] + bounds.y);
+        if (window != null) {
+            int[] r = window.rect();
+            return new Position(r[0] + bounds.x, r[1] + bounds.y);
+        }
+        return new Position(bounds.x, bounds.y);
     }
 
     /** Экранные координаты центра элемента. */
     public int centerScreenX() {
-        int[] r = window.rect();
-        return r[0] + bounds.x + bounds.width / 2;
+        if (window != null) {
+            int[] r = window.rect();
+            return r[0] + bounds.x + bounds.width / 2;
+        }
+        return bounds.x + bounds.width / 2;
     }
 
     /** Экранные координаты центра элемента. */
     public int centerScreenY() {
-        int[] r = window.rect();
-        return r[1] + bounds.y + bounds.height / 2;
+        if (window != null) {
+            int[] r = window.rect();
+            return r[1] + bounds.y + bounds.height / 2;
+        }
+        return bounds.y + bounds.height / 2;
     }
 
     /** Базовый прямоугольник элемента в клиентских пикселях окна. */
@@ -81,13 +108,13 @@ public final class WindElement {
     }
 
     /** Переприсвоить границы. */
-    public WindElement withBounds(Rectangle newBounds) {
+    public WinElement withBounds(Rectangle newBounds) {
         this.bounds = new Rectangle(newBounds);
         return this;
     }
 
     /** Задать границы через точку-финиш (правый нижний угол) и размеры. */
-    public WindElement withBounds(FinishPoint finish, int width, int height) {
+    public WinElement withBounds(FinishPoint finish, int width, int height) {
         this.bounds = boundsFromFinish(finish, width, height);
         return this;
     }
@@ -103,14 +130,22 @@ public final class WindElement {
     // ===== действия =====================================================
 
     /** Клик по центру элемента (реальным курсором). */
-    public WindElement click() {
-        window.clickAt(centerScreenX(), centerScreenY());
+    public WinElement click() {
+        if (window != null) {
+            window.clickAt(centerScreenX(), centerScreenY());
+        } else {
+            Mouse.clickAt(centerScreenX(), centerScreenY(), 1);
+        }
         return this;
     }
 
     /** Двойной клик по центру элемента (реальным курсором). */
-    public WindElement doubleClick() {
-        window.doubleClickAt(centerScreenX(), centerScreenY());
+    public WinElement doubleClick() {
+        if (window != null) {
+            window.doubleClickAt(centerScreenX(), centerScreenY());
+        } else {
+            Mouse.clickAt(centerScreenX(), centerScreenY(), 2);
+        }
         return this;
     }
 
@@ -118,26 +153,34 @@ public final class WindElement {
      * Ввести текст в элемент. Для Edit используем WM_CHAR (надёжно в фоновом
      * JVM); иначе — синтетические нажатия клавиш в foreground.
      */
-    public WindElement type(String value) {
-        if (isEdit()) {
+    public WinElement type(String value) {
+        if (window != null && isEdit()) {
             window.fill(value);
         } else {
-            window.goToThisWindow();
-            win.win32.driver.WinKey.type(value);
+            if (window != null) {
+                window.goToThisWindow();
+            }
+            Mouse.type(value);
         }
         return this;
     }
 
     /** Нажатие одной клавиши (например, Enter). */
-    public WindElement pressKey(int vk) {
-        window.goToThisWindow();
-        window.pressKey(vk);
+    public WinElement pressKey(int vk) {
+        if (window != null) {
+            window.goToThisWindow();
+            window.pressKey(vk);
+        } else {
+            win.win32.driver.WinKey.press(vk);
+        }
         return this;
     }
 
     /** Ввести текст методом нажатия клавиш (без WM_CHAR). */
-    public WindElement typeKey(String value) {
-        window.goToThisWindow();
+    public WinElement typeKey(String value) {
+        if (window != null) {
+            window.goToThisWindow();
+        }
         win.win32.driver.WinKey.type(value);
         return this;
     }
@@ -157,8 +200,13 @@ public final class WindElement {
 
     /** Обрезанный скриншот элемента ({@link #bounds()}) в виде {@link BufferedImage}. */
     public BufferedImage crop() throws IOException {
-        File full = window.screenshot(Path.of("target", "windelement"), "full.png");
-        BufferedImage img = ImageIO.read(full);
+        BufferedImage img;
+        if (window != null) {
+            File full = window.screenshot(Path.of("target", "windelement"), "full.png");
+            img = ImageIO.read(full);
+        } else {
+            img = ImageIO.read(Screenshot.captureScreen(Path.of("target", "windelement"), "full.png"));
+        }
         return img.getSubimage(clamp(bounds.x, 0, Math.max(0, img.getWidth() - 1)),
                 clamp(bounds.y, 0, Math.max(0, img.getHeight() - 1)),
                 Math.min(bounds.width, Math.max(1, img.getWidth() - bounds.x)),
@@ -167,13 +215,17 @@ public final class WindElement {
 
     /** Сохранить скриншот элемента в заданном файле. */
     public File screenshot(Path dir, String name) throws IOException {
-        File full = window.screenshot(dir, "full_" + name);
-        BufferedImage img = ImageIO.read(full);
-        int x = clamp(bounds.x, 0, Math.max(0, img.getWidth() - 1));
-        int y = clamp(bounds.y, 0, Math.max(0, img.getHeight() - 1));
-        int w = Math.min(bounds.width, Math.max(1, img.getWidth() - x));
-        int h = Math.min(bounds.height, Math.max(1, img.getHeight() - y));
-        BufferedImage crop = img.getSubimage(x, y, w, h);
+        BufferedImage full;
+        if (window != null) {
+            full = ImageIO.read(window.screenshot(dir, "full_" + name));
+        } else {
+            full = ImageIO.read(Screenshot.captureScreen(dir, "full_" + name));
+        }
+        int x = clamp(bounds.x, 0, Math.max(0, full.getWidth() - 1));
+        int y = clamp(bounds.y, 0, Math.max(0, full.getHeight() - 1));
+        int w = Math.min(bounds.width, Math.max(1, full.getWidth() - x));
+        int h = Math.min(bounds.height, Math.max(1, full.getHeight() - y));
+        BufferedImage crop = full.getSubimage(x, y, w, h);
         File out = dir.resolve(name).toFile();
         Files.createDirectories(dir.toAbsolutePath());
         ImageIO.write(crop, "png", out);
@@ -230,7 +282,7 @@ public final class WindElement {
     // ===== helpers ======================================================
 
     private boolean isEdit() {
-        return "Edit".equalsIgnoreCase(window.className());
+        return window != null && "Edit".equalsIgnoreCase(window.className());
     }
 
     private static int clamp(int v, int min, int max) {

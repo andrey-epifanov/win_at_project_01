@@ -33,6 +33,75 @@ public final class Screenshot {
         return printWindowCapture(w, dir, fileName, width, height);
     }
 
+    /**
+     * Capture the WHOLE desktop into a PNG using GDI (BitBlt from the screen DC
+     * into a memory DC + GetDIBits).  This works without any window handle and
+     * without {@code java.awt.Robot}.  Returns the saved PNG.
+     */
+    public static File captureScreen(Path dir, String fileName) throws IOException {
+        int width = Win32.INSTANCE.GetSystemMetrics(Win32.SM_CXSCREEN);
+        int height = Win32.INSTANCE.GetSystemMetrics(Win32.SM_CYSCREEN);
+        if (width <= 0 || height <= 0) {
+            throw new IOException("Invalid screen metrics: " + width + "x" + height);
+        }
+
+        Gdi gdi = Gdi.INSTANCE;
+        Pointer hdcScreen = null;
+        Pointer hdcMem = null;
+        Pointer hbm = null;
+        Pointer old = null;
+        hdcScreen = Win32.INSTANCE.GetDC(null); // screen DC
+        hdcMem = gdi.CreateCompatibleDC(hdcScreen);
+        hbm = gdi.CreateCompatibleBitmap(hdcScreen, width, height);
+        old = gdi.SelectObject(hdcMem, hbm);
+        // copy the screen into the memory bitmap
+        boolean ok = gdi.BitBlt(hdcMem, 0, 0, width, height, hdcScreen, 0, 0, Gdi.SRCCOPY);
+        if (!ok) {
+            System.err.println("[WARN] BitBlt failed for screen capture");
+        }
+        int stride = width * 4;
+        Memory bits = new Memory((long) stride * height);
+        Gdi.BITMAPINFO bmi = new Gdi.BITMAPINFO();
+        bmi.bmiHeader.biWidth = width;
+        bmi.bmiHeader.biHeight = -height; // top-down
+        bmi.bmiHeader.biPlanes = 1;
+        bmi.bmiHeader.biBitCount = 32;
+        bmi.bmiHeader.biCompression = 0; // BI_RGB
+        bmi.bmiHeader.write();
+        gdi.GetDIBits(hdcMem, hbm, 0, height, bits, bmi, 0);
+
+        byte[] bytes = bits.getByteArray(0, (int) (stride * height));
+        BufferedImage img = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < height; y++) {
+            int row = y * stride;
+            for (int x = 0; x < width; x++) {
+                int p = row + x * 4;
+                int b = bytes[p] & 0xFF;
+                int g = bytes[p + 1] & 0xFF;
+                int r2 = bytes[p + 2] & 0xFF;
+                int a = bytes[p + 3] & 0xFF;
+                int rgb = (a << 24) | (r2 << 16) | (g << 8) | b;
+                img.setRGB(x, y, rgb);
+            }
+        }
+        Files.createDirectories(dir);
+        File out = Paths.get(dir.toString(), fileName).toFile();
+        ImageIO.write(img, "png", out);
+        if (old != null) {
+            gdi.SelectObject(hdcMem, old);
+        }
+        if (hbm != null) {
+            gdi.DeleteObject(hbm);
+        }
+        if (hdcMem != null) {
+            gdi.DeleteDC(hdcMem);
+        }
+        if (hdcScreen != null) {
+            Win32.INSTANCE.ReleaseDC(null, hdcScreen);
+        }
+        return out;
+    }
+
     private static File printWindowCapture(NativeWindow w, Path dir, String fileName,
                                             int width, int height) throws IOException {
         Pointer hwnd = w.handle();

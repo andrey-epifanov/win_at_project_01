@@ -43,7 +43,10 @@ import javax.imageio.ImageIO;
 public final class OcrDriver {
 
     private static final Path TESSDATA_DIR = Path.of("src", "test", "resources", "tessdata");
-    private static final double UPSCALE = 2.0d;
+    private static final double UPSCALE = 2.0d;          // window crops
+    private static final double UPSCALE_SCREEN = 3.0d;   // whole-desktop capture
+    private static final int PSM_BLOCK = 6;              // assume a single block of text
+    private static final int PSM_SPARSE = 11;            // sparse text scattered on screen
 
     private final ITesseract tesseract;
 
@@ -51,7 +54,7 @@ public final class OcrDriver {
         tesseract = new Tesseract();
         tesseract.setDatapath(TESSDATA_DIR.toAbsolutePath().toString());
         tesseract.setLanguage("rus+eng");
-        tesseract.setPageSegMode(6);
+        tesseract.setPageSegMode(PSM_BLOCK);
     }
 
     /** One recognised word: its text and position in ORIGINAL screenshot pixels. */
@@ -86,7 +89,7 @@ public final class OcrDriver {
      */
     public List<OcrWord> readWords(File png) {
         BufferedImage src = load(png);
-        return ocrWords(src);
+        return ocrWords(src, PSM_BLOCK, UPSCALE);
     }
 
     /** OCR an in-memory image and return words in ITS pixel coordinates. */
@@ -94,11 +97,27 @@ public final class OcrDriver {
         if (src == null) {
             return new ArrayList<>();
         }
-        return ocrWords(src);
+        return ocrWords(src, PSM_BLOCK, UPSCALE);
     }
 
-    private List<OcrWord> ocrWords(BufferedImage src) {
-        BufferedImage big = preprocess(src);
+    /**
+     * OCR an in-memory image using a mode tuned for a whole-desktop capture:
+     * higher upscale (so small UI text becomes legible) and sparse-text page
+     * segmentation (text is scattered over many non-text regions).  Words are
+     * returned in the image's OWN pixel coordinates.
+     */
+    public List<OcrWord> readScreenWords(BufferedImage src) {
+        if (src == null) {
+            return new ArrayList<>();
+        }
+        return ocrWords(src, PSM_SPARSE, UPSCALE_SCREEN);
+    }
+
+    private List<OcrWord> ocrWords(BufferedImage src, int psm, double upscale) {
+        // Tesseract's segmentation is set per call (the underlying native
+        // engine is reused but the pageSegMode is applied per document).
+        tesseract.setPageSegMode(psm);
+        BufferedImage big = preprocess(src, upscale);
         Path tmpPng = null;
         try {
             tmpPng = Files.createTempFile("ocr_input_", ".png");
@@ -129,20 +148,31 @@ public final class OcrDriver {
 
     /**
      * Find every word whose text EQUALS {@code needle} (case-insensitive),
-     * mapped to ORIGINAL screenshot coordinates.
+     * mapped to the image's OWN pixel coordinates (for screen-space OCR).
      */
-    public List<OcrWord> findByText(File png, String needle) {
-        List<OcrWord> all = readWords(png);
+    public List<OcrWord> findByText(BufferedImage img, String needle) {
+        List<OcrWord> all = readWordsOfImage(img);
+        return filterByText(all, needle);
+    }
+
+    /**
+     * Find every word whose text EQUALS {@code needle} on a whole-desktop capture,
+     * using screen-tuned OCR (higher upscale + sparse-text PSM).  Words are
+     * returned in the image's OWN (screen) pixel coordinates.
+     */
+    public List<OcrWord> findScreenText(BufferedImage img, String needle) {
+        List<OcrWord> all = readScreenWords(img);
+        return filterByText(all, needle);
+    }
+
+    /** Text-equality filter shared by the file and image finders. */
+    private static List<OcrWord> filterByText(List<OcrWord> all, String needle) {
         List<OcrWord> out = new ArrayList<>();
         String target = needle.trim();
         if (target.isEmpty()) {
             return out;
         }
         if (target.contains(" ")) {
-            // Multi-word phrase: find a CONTIGUOUS run of words on one visual
-            // line whose joined text EQUALS the target (e.g. the menu bar holds
-            // "… Отчетность и формы …" among other items).  Exact token match:
-            // "Отчетность и формы" must NOT match "Отчетность и формыXYZ".
             String[] want = target.split("\\s+");
             List<Line> lines = groupLines(all);
             for (Line line : lines) {
@@ -162,7 +192,6 @@ public final class OcrDriver {
                 }
             }
         } else {
-            // Single word: EXACT equality (so "nrb_Pasp1trp" != "nrb_Pasp1trpXX").
             for (OcrWord w : all) {
                 if (w.text.equalsIgnoreCase(target)) {
                     out.add(w);
@@ -170,6 +199,15 @@ public final class OcrDriver {
             }
         }
         return out;
+    }
+
+    /**
+     * Find every word whose text EQUALS {@code needle} (case-insensitive),
+     * mapped to ORIGINAL screenshot coordinates.
+     */
+    public List<OcrWord> findByText(File png, String needle) {
+        List<OcrWord> all = readWords(png);
+        return filterByText(all, needle);
     }
 
     /** A horizontal cluster of OCR words that belong to the same visual line. */
@@ -219,9 +257,9 @@ public final class OcrDriver {
     }
 
     /** Read the screenshot & converts to an upscaled TYPE_INT_RGB bitmap. */
-    private static BufferedImage preprocess(BufferedImage src) {
-        int w = (int) Math.round(src.getWidth() * UPSCALE);
-        int h = (int) Math.round(src.getHeight() * UPSCALE);
+    private static BufferedImage preprocess(BufferedImage src, double upscale) {
+        int w = (int) Math.round(src.getWidth() * upscale);
+        int h = (int) Math.round(src.getHeight() * upscale);
         BufferedImage big = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = big.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
