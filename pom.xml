@@ -4,13 +4,13 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <groupId>com.example</groupId>
-    <artifactId>report-test</artifactId>
+    <groupId>com.qa</groupId>
+    <artifactId>win-at-robot</artifactId>
     <version>1.0.0</version>
     <packaging>jar</packaging>
 
-    <name>report-test</name>
-    <description>UI automation test for ReportSearch.exe (Delphi/Lazarus app)</description>
+    <name>win-at-robot</name>
+    <description>UI automation library: Win32 screen-driven driver + OCR navigation (jna, tess4j)</description>
 
     <properties>
         <java.version>17</java.version>
@@ -35,24 +35,7 @@
     </dependencyManagement>
 
     <dependencies>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter</artifactId>
-        </dependency>
-
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-test</artifactId>
-            <scope>test</scope>
-        </dependency>
-
-        <dependency>
-            <groupId>org.junit.jupiter</groupId>
-            <artifactId>junit-jupiter</artifactId>
-            <version>${junit-jupiter.version}</version>
-            <scope>test</scope>
-        </dependency>
-
+        <!-- Core runtime deps for the WI library. -->
         <dependency>
             <groupId>net.java.dev.jna</groupId>
             <artifactId>jna</artifactId>
@@ -77,6 +60,30 @@
             <groupId>net.sourceforge.tess4j</groupId>
             <artifactId>tess4j</artifactId>
             <version>5.11.0</version>
+        </dependency>
+
+        <!-- Spring is ONLY needed for the ReportSearch-specific driver and tests
+             (ReportSearchDriver / ReportSearchScenarioTest / ReportSearchDebugTest).
+             It is marked OPTIONAL so consumers who only use the core
+             com.qa.winat.driver / com.qa.winat.robot classes do NOT pull Spring in
+             transitively. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+
+        <!-- Test-only (not part of the library artifact). -->
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <version>${junit-jupiter.version}</version>
+            <scope>test</scope>
         </dependency>
     </dependencies>
 
