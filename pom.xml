@@ -62,6 +62,14 @@
             <version>5.11.0</version>
         </dependency>
 
+        <!-- Screenshot comparison / visual check: Yandex AShot ImageDiffer.
+             Used by the check-screenshot helpers (com.qa.winat.check). -->
+        <dependency>
+            <groupId>ru.yandex.qatools.ashot</groupId>
+            <artifactId>ashot</artifactId>
+            <version>1.5.4</version>
+        </dependency>
+
         <!-- Spring is ONLY needed for the ReportSearch-specific driver and tests
              (ReportSearchDriver / ReportSearchScenarioTest / ReportSearchDebugTest).
              It is marked OPTIONAL so consumers who only use the core
