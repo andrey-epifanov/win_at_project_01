@@ -96,6 +96,44 @@ public final class OcrDriver {
 
     /** Recursively copy the directory at {@code url} (jar or file) into {@code dest}. */
     private static void copyResourceTree(URL url, Path dest) throws IOException {
+        // In the common dependency case the library is consumed as a jar, so
+        // the resource URL looks like "jar:file:/...!/tessdata".  Open it as a
+        // JarURLConnection and stream out every entry under the tessdata prefix.
+        if ("jar".equals(url.getProtocol()) || "zip".equals(url.getProtocol())) {
+            java.net.JarURLConnection conn = (java.net.JarURLConnection) url.openConnection();
+            try (java.util.jar.JarFile jarFile = conn.getJarFile()) {
+                String prefix = conn.getEntryName();
+                if (prefix == null || prefix.isEmpty()) {
+                    throw new IOException("tessdata resource has no jar entry name: " + url);
+                }
+                if (!prefix.endsWith("/")) {
+                    prefix = prefix + "/";
+                }
+                java.util.Enumeration<java.util.jar.JarEntry> entries = jarFile.entries();
+                while (entries.hasMoreElements()) {
+                    java.util.jar.JarEntry e = entries.nextElement();
+                    String name = e.getName();
+                    if (!name.startsWith(prefix)) {
+                        continue;
+                    }
+                    String rel = name.substring(prefix.length());
+                    if (rel.isEmpty()) {
+                        continue;
+                    }
+                    Path target = dest.resolve(rel);
+                    if (e.isDirectory()) {
+                        Files.createDirectories(target);
+                    } else {
+                        Files.createDirectories(target.getParent());
+                        try (InputStream in = jarFile.getInputStream(e)) {
+                            Files.copy(in, target, StandardCopyOption.REPLACE_EXISTING);
+                        }
+                    }
+                }
+                return;
+            }
+        }
+        // Expanded classpath (target/classes) or a plain filesystem directory.
         Path srcPath;
         try {
             srcPath = Path.of(url.toURI());
