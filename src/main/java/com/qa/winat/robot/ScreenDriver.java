@@ -75,6 +75,15 @@ public final class ScreenDriver {
     }
 
     /**
+     * Like {@link #findText(String, Path, String)} but keeps re-capturing and
+     * searching until the text appears or {@code timeoutMs} elapses.  Returns the
+     * element, or null.
+     */
+    public WinElement findText(String text, Path dir, String fileName, long timeoutMs) throws Exception {
+        return Waiting.waitFor(() -> findText(text, dir, fileName), timeoutMs);
+    }
+
+    /**
      * Find ALL elements whose visible text EQUALS {@code text} (screen coords).
      * Matches a saved screen capture to {@code dir}/{@code fileName}.
      */

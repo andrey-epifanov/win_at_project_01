@@ -1,5 +1,6 @@
 package com.qa.winat.driver;
 
+import com.qa.winat.robot.Waiting;
 import com.sun.jna.Memory;
 import com.sun.jna.Pointer;
 import com.sun.jna.WString;
@@ -755,6 +756,15 @@ public class WinWindow {
     public WinWindow findByText(String text) {
         List<WinWindow> all = findAllByText(text);
         return all.isEmpty() ? null : all.get(0);
+    }
+
+    /**
+     * Like {@link #findByText(String)} but keeps searching until a control with
+     * the given text appears or {@code timeoutMs} elapses.  Returns the control,
+     * or null.
+     */
+    public WinWindow findByText(String text, long timeoutMs) throws Exception {
+        return Waiting.waitFor(() -> findByText(text), timeoutMs);
     }
 
     private static void collectByText(WinWindow w, String text, List<WinWindow> out, boolean contains) {

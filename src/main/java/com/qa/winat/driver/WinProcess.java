@@ -1,5 +1,6 @@
 package com.qa.winat.driver;
 
+import com.qa.winat.robot.Waiting;
 import com.sun.jna.Pointer;
 
 import java.io.File;
@@ -98,6 +99,14 @@ public final class WinProcess implements AutoCloseable {
         return null;
     }
 
+    /**
+     * Like {@link #windowByTitle(String)} but keeps re-scanning until the window
+     * appears or {@code timeoutMs} elapses.  Returns the window, or null.
+     */
+    public WinWindow windowByTitle(String title, long timeoutMs) throws Exception {
+        return Waiting.waitFor(() -> windowByTitle(title), timeoutMs);
+    }
+
     /** Find the first visible top-level window belonging to THIS process with exact title. */
     public WinWindow windowByPidAndTitle(String title) {
         for (WinWindow w : topWindows()) {
@@ -108,6 +117,14 @@ public final class WinProcess implements AutoCloseable {
         return null;
     }
 
+    /**
+     * Like {@link #windowByPidAndTitle(String)} but keeps re-scanning until the
+     * window appears or {@code timeoutMs} elapses.  Returns the window, or null.
+     */
+    public WinWindow windowByPidAndTitle(String title, long timeoutMs) throws Exception {
+        return Waiting.waitFor(() -> windowByPidAndTitle(title), timeoutMs);
+    }
+
     /** Find the first visible top-level window belonging to THIS process whose title starts with prefix. */
     public WinWindow windowByPidAndTitlePrefix(String prefix) {
         for (WinWindow w : topWindows()) {
@@ -116,6 +133,14 @@ public final class WinProcess implements AutoCloseable {
             }
         }
         return null;
+    }
+
+    /**
+     * Like {@link #windowByPidAndTitlePrefix(String)} but keeps re-scanning until the
+     * window appears or {@code timeoutMs} elapses.  Returns the window, or null.
+     */
+    public WinWindow windowByPidAndTitlePrefix(String prefix, long timeoutMs) throws Exception {
+        return Waiting.waitFor(() -> windowByPidAndTitlePrefix(prefix), timeoutMs);
     }
 
     /** A lazy Locator over this process's top-level windows matching a By. */

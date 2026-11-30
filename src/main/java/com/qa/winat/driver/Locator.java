@@ -1,5 +1,7 @@
 package com.qa.winat.driver;
 
+import com.qa.winat.robot.Waiting;
+
 import java.util.List;
 
 /**
@@ -40,10 +42,33 @@ public final class Locator {
                 + " (found " + all.size() + ")");
     }
 
+    /**
+     * Like {@link #resolve()} but keeps re-querying until the control appears or
+     * {@code timeoutMs} elapses.  Returns the control, or throws if it never
+     * appears.
+     */
+    public WinWindow resolve(long timeoutMs) throws Exception {
+        return Waiting.waitFor(() -> {
+            try {
+                return resolve();
+            } catch (WinException e) {
+                return null;
+            }
+        }, timeoutMs);
+    }
+
     /** The resolved control (same as resolve(), but returns null instead of throwing). */
     public WinWindow firstOrNull() {
         List<WinWindow> all = scope.children(by);
         return all.isEmpty() ? null : all.get(Math.min(by.index(), all.size() - 1));
+    }
+
+    /**
+     * Like {@link #firstOrNull()} but keeps re-querying until the control appears
+     * or {@code timeoutMs} elapses.  Returns the control, or null.
+     */
+    public WinWindow firstOrNull(long timeoutMs) throws Exception {
+        return Waiting.waitFor(() -> firstOrNull(), timeoutMs);
     }
 
     /** Narrow the selector to the n-th matching sibling. */

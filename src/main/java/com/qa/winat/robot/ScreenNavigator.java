@@ -73,6 +73,21 @@ public final class ScreenNavigator {
         return new WinElement(window, w.box, ocr);
     }
 
+    /**
+     * Like {@link #findText(WinWindow, String)} but keeps re-capturing and searching
+     * until the text appears or {@code timeoutMs} elapses.  Returns the element, or
+     * null if it never appears.
+     */
+    public WinElement findText(WinWindow window, String text, long timeoutMs) throws Exception {
+        return Waiting.waitFor(() -> {
+            try {
+                return findText(window, text);
+            } catch (IllegalStateException e) {
+                return null;
+            }
+        }, timeoutMs);
+    }
+
     /** All matches for text, as screenshot-coordinate boxes. */
     public List<OcrDriver.OcrWord> findTextAll(WinWindow window, String text) throws IOException {
         File shot = window.screenshot(Path.of("screenshots"), "nav_find_all.png");
