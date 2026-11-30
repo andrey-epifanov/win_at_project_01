@@ -110,6 +110,23 @@ public final class ScreenDriver {
     }
 
     /**
+     * Like {@link #findText(String)} but keeps re-capturing and searching until the
+     * text appears or {@code timeoutMs} elapses.  Returns the element, or null.
+     */
+    public WinElement findText(String text, long timeoutMs) throws Exception {
+        return Waiting.waitFor(() -> findText(text), timeoutMs);
+    }
+
+    /**
+     * Like {@link #findText(String, Rectangle)} but keeps re-capturing and searching
+     * until the text appears in the region or {@code timeoutMs} elapses.  Returns the
+     * element, or null.
+     */
+    public WinElement findText(String text, Rectangle region, long timeoutMs) throws Exception {
+        return Waiting.waitFor(() -> findText(text, region), timeoutMs);
+    }
+
+    /**
      * Find ALL elements whose visible text EQUALS {@code text} inside a screen
      * {@code region}.  Bounds are returned in SCREEN coordinates.
      */
@@ -166,6 +183,15 @@ public final class ScreenDriver {
         }
         TemplateMatcher.Match m = found.get(0);
         return WinElement.elementAt(new Rectangle(m.x, m.y, m.width, m.height), ocr);
+    }
+
+    /**
+     * Like {@link #findByImage(Path, float)} but keeps re-capturing and searching
+     * until the element appears or {@code timeoutMs} elapses.  Returns the found
+     * element, or {@code null} if it never appears.
+     */
+    public WinElement findByImage(Path templatePath, float minScore, long timeoutMs) throws Exception {
+        return Waiting.waitFor(() -> findByImage(templatePath, minScore), timeoutMs);
     }
 
     // ===== mouse / keyboard =============================================
