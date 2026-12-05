@@ -218,6 +218,24 @@ public final class ScreenNavigator {
         return new WinElement(window, new Rectangle(m.x, m.y, m.width, m.height), ocr);
     }
 
+    /**
+     * Like {@link #findByImage(WinWindow, Path, Rectangle, float)} but searches the
+     * WHOLE window screenshot (no region given) — the entire available screen area
+     * of the window.
+     */
+    public WinElement findByImage(WinWindow window, Path templatePath, float minScore) throws IOException {
+        return findByImage(window, templatePath, null, minScore);
+    }
+
+    /**
+     * Like {@link #findByImage(WinWindow, Path, float)} but keeps re-capturing and
+     * searching until the image appears or {@code timeoutMs} elapses.  Returns the
+     * element, or null if it never appears.
+     */
+    public WinElement findByImage(WinWindow window, Path templatePath, float minScore, long timeoutMs) throws Exception {
+        return Waiting.waitFor(() -> findByImage(window, templatePath, minScore), timeoutMs);
+    }
+
     // ===== internals ======================================================
 
     private static OcrDriver.OcrWord first(List<OcrDriver.OcrWord> list) {
