@@ -493,6 +493,57 @@ public final class ScreenNavigator {
         return Waiting.waitFor(() -> findByImage(window, templatePath, minScore), timeoutMs);
     }
 
+    // ===== 3b. find by image on the WHOLE SCREEN (no WinWindow needed) =====
+
+    /**
+     * Find a reference image on the WHOLE desktop screenshot, WITHOUT any
+     * {@code WinWindow}.  The returned {@link WinElement} is in SCREEN coordinates
+     * ({@link WinElement#elementAt}), so {@link WinElement#click()} works directly.
+     * Returns the best match at or above {@code minScore}, or null.
+     */
+    public WinElement findByImage(Path templatePath, float minScore) throws IOException {
+        TemplateMatcher matcher = TemplateMatcher.load(templatePath);
+        BufferedImage img = ImageIO.read(Screenshot.captureScreen(Path.of("screenshots"), "nav_image_screen.png"));
+        List<TemplateMatcher.Match> found = matcher.matchIn(img, null, minScore);
+        if (found.isEmpty()) {
+            return null;
+        }
+        TemplateMatcher.Match m = found.get(0);
+        return WinElement.elementAt(new Rectangle(m.x, m.y, m.width, m.height), ocr);
+    }
+
+    /**
+     * Like {@link #findByImage(Path, float)} but keeps re-capturing and searching
+     * until the image appears on the whole screen or {@code timeoutMs} elapses.
+     * Returns the element, or null if it never appears.
+     */
+    public WinElement findByImage(Path templatePath, float minScore, long timeoutMs) throws Exception {
+        return Waiting.waitFor(() -> findByImage(templatePath, minScore), timeoutMs);
+    }
+
+    /**
+     * Like {@link #findByImage(Path, float)} but only scans a screen {@code region}
+     * (in screen pixels).  Returns the best match, or null.
+     */
+    public WinElement findByImage(Path templatePath, Rectangle region, float minScore) throws IOException {
+        TemplateMatcher matcher = TemplateMatcher.load(templatePath);
+        BufferedImage img = ImageIO.read(Screenshot.captureScreen(Path.of("screenshots"), "nav_image_screen.png"));
+        List<TemplateMatcher.Match> found = matcher.matchIn(img, region, minScore);
+        if (found.isEmpty()) {
+            return null;
+        }
+        TemplateMatcher.Match m = found.get(0);
+        return WinElement.elementAt(new Rectangle(m.x, m.y, m.width, m.height), ocr);
+    }
+
+    /**
+     * Like {@link #findByImage(Path, Rectangle, float)} but keeps re-capturing and
+     * searching until the image appears in the region or {@code timeoutMs} elapses.
+     */
+    public WinElement findByImage(Path templatePath, Rectangle region, float minScore, long timeoutMs) throws Exception {
+        return Waiting.waitFor(() -> findByImage(templatePath, region, minScore), timeoutMs);
+    }
+
     // ===== internals ======================================================
 
     private static OcrDriver.OcrWord first(List<OcrDriver.OcrWord> list) {
