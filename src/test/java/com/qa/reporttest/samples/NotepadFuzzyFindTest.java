@@ -11,6 +11,7 @@ import com.qa.winat.robot.OcrDriver;
 import com.qa.winat.robot.ScreenDriver;
 import com.qa.winat.robot.ScreenNavigator;
 import com.qa.winat.robot.WinElement;
+import com.sun.jna.Pointer;
 
 import java.awt.Rectangle;
 
@@ -75,6 +76,10 @@ class NotepadFuzzyFindTest {
             // ===== B. Вводим уникальный токен, ищем точным / fuzzy / с confidence. =====
             String token = "Fuzzy" + (1000 + (int) (Math.random() * 9000));
             focusEditor(main);
+            // Синтетический ввод идёт только в FOREGROUND-окно; дождаться, что
+            // Блокнот действительно стал foreground, чтобы первые символы не
+            // «терялись» (раньше keybd_event съедал начало строки).
+            Mouse.waitForeground(5000, main.handle());
             Mouse.type(token);
             WinDriver.sleep(600);
             log.info("[FZ] напечатано: '{}'", token);

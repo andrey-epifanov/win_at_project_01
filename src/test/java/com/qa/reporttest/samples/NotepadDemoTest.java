@@ -9,7 +9,7 @@ import com.qa.winat.robot.WinElement;
 import com.qa.winat.driver.WinDriver;
 import com.qa.winat.driver.WinProcess;
 import com.qa.winat.driver.WinWindow;
-
+import com.qa.winat.robot.Mouse;
 import javax.imageio.ImageIO;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
@@ -80,6 +80,9 @@ class NotepadDemoTest {
             int clickY = r[1] + (r[3] - r[1]) / 2;
             com.qa.winat.robot.Mouse.clickAt(clickX, clickY);
             WinDriver.sleep(400);
+            // Синтетический ввод идёт только в FOREGROUND-окно; дождаться, что
+            // Блокнот стал foreground, чтобы первые символы не «терялись».
+            Mouse.waitForeground(5000, main.handle());
             com.qa.winat.robot.Mouse.type(HELLO);
             WinDriver.sleep(500);
 

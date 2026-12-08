@@ -2,9 +2,11 @@ package com.qa.winat.driver;
 
 import com.sun.jna.Native;
 import com.sun.jna.Pointer;
+import com.sun.jna.Structure;
 import com.sun.jna.WString;
 import com.sun.jna.platform.win32.WinDef.RECT;
 import com.sun.jna.win32.StdCallLibrary;
+import java.util.Arrays;
 
 /**
  * Thin JNA mapping of the Win32 user32 functions needed to drive windows.
@@ -132,6 +134,64 @@ public interface Win32 extends StdCallLibrary {
     short VkKeyScanW(char ch);
     /** Low-level synthetic keyboard input (flags: 0 down, 2 up). */
     void keybd_event(byte bVk, byte bScan, int dwFlags, Pointer dwExtraInfo);
+
+    // ----- SendInput (reliable synthetic input) --------------------------
+    int INPUT_KEYBOARD = 1;
+    int KEYEVENTF_KEYUP = 0x0002;
+    int KEYEVENTF_UNICODE = 0x0004;
+
+    /** Windows {@code INPUT} structure for keyboard input. */
+    class INPUT extends Structure {
+        public int type;              // INPUT_KEYBOARD = 1
+        public KEYBDINPUT ki;
+
+        public INPUT() {
+            super();
+        }
+
+        public INPUT(int type, KEYBDINPUT ki) {
+            super();
+            this.type = type;
+            this.ki = ki;
+            write();
+        }
+
+        @Override
+        protected java.util.List<String> getFieldOrder() {
+            return Arrays.asList("type", "ki");
+        }
+    }
+
+    /** Windows {@code KEYBDINPUT} structure (one key down or up). */
+    class KEYBDINPUT extends Structure {
+        public short wVk;
+        public short wScan;
+        public int dwFlags;
+        public int time;
+        public Pointer dwExtraInfo;
+
+        public KEYBDINPUT() {
+            super();
+        }
+
+        public KEYBDINPUT(short wVk, short wScan, int dwFlags) {
+            super();
+            this.wVk = wVk;
+            this.wScan = wScan;
+            this.dwFlags = dwFlags;
+            this.time = 0;
+            this.dwExtraInfo = Pointer.NULL;
+            write();
+        }
+
+        @Override
+        protected java.util.List<String> getFieldOrder() {
+            return Arrays.asList("wVk", "wScan", "dwFlags", "time", "dwExtraInfo");
+        }
+    }
+
+    /** Inject an array of input events; returns the number actually injected. */
+    int SendInput(int nInputs, INPUT[] pInputs, int cbSize);
 
     // ----- synthetic mouse input ------------------------------------------
     // MOUSEEVENTF_* flags for mouse_event()

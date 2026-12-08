@@ -1,5 +1,8 @@
 package com.qa.winat.driver;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * Synthetic keyboard support for the win.driver toolkit.
  *
@@ -39,29 +42,40 @@ public final class WinKey {
     }
 
     /**
-     * Type a string by synthesising key presses (keybd_event).  Reaches the
-     * FOREGROUND window — call {@code WinWindow.goToThisWindow()} first.
-     * Supports letters/digits/punctuation; uses VkKeyScanW to get the vk + shift
-     * state so uppercase and shifted symbols work.
+     * Type a string by synthesising key presses via {@code SendInput} with
+     * {@code KEYEVENTF_UNICODE}, which is layout-independent and does not depend
+     * on {@code VkKeyScan} / shift-state mapping.  Reaches the FOREGROUND window —
+     * call {@code WinWindow.goToThisWindow()} / {@code clickFocus()} first.
      */
     public static void type(String value) {
+        if (value == null || value.isEmpty()) {
+            return;
+        }
+        for (Win32.INPUT in : buildEvents(value)) {
+            Win32.INSTANCE.SendInput(1, new Win32.INPUT[]{in}, in.size());
+            WinDriver.sleep(8);
+        }
+    }
+
+    /**
+     * Build the {@code INPUT} events for {@code value} using Unicode-mode key
+     * injection.  Each character produces a KEYDOWN and KEYUP with the UTF-16
+     * code unit in {@code wScan} and {@code KEYEVENTF_UNICODE}, so layout / left
+     * shift never affects the output.  Exposed for deterministic unit tests.
+     */
+    public static List<Win32.INPUT> buildEvents(String value) {
+        List<Win32.INPUT> out = new ArrayList<>();
+        if (value == null) {
+            return out;
+        }
         for (int i = 0; i < value.length(); i++) {
             char ch = value.charAt(i);
-            short scan = Win32.INSTANCE.VkKeyScanW(ch);
-            if (scan == -1) {
-                continue;
-            }
-            int vk = scan & 0xFF;
-            boolean shift = (scan & 0x100) != 0;
-            if (shift) {
-                event((byte) VK_SHIFT, false);
-            }
-            event((byte) vk, false);
-            event((byte) vk, true);
-            if (shift) {
-                event((byte) VK_SHIFT, true);
-            }
+            out.add(new Win32.INPUT(Win32.INPUT_KEYBOARD,
+                    new Win32.KEYBDINPUT((short) 0, (short) ch, Win32.KEYEVENTF_UNICODE)));
+            out.add(new Win32.INPUT(Win32.INPUT_KEYBOARD,
+                    new Win32.KEYBDINPUT((short) 0, (short) ch, Win32.KEYEVENTF_UNICODE | Win32.KEYEVENTF_KEYUP)));
         }
+        return out;
     }
 
     /** Press and release a virtual key while holding Control. */
