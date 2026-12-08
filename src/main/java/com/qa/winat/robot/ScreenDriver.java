@@ -75,6 +75,23 @@ public final class ScreenDriver {
     }
 
     /**
+     * Like {@link #findText(String, Path, String)} but allows up to {@code maxEdit}
+     * single-character OCR errors per word and requires confidence >= {@code minConfidence}.
+     * Returns the first element, or null.  See {@link OcrDriver#findByText(BufferedImage, String, int, float)}.
+     */
+    public WinElement findText(String text, Path dir, String fileName, int maxEdit, float minConfidence) throws IOException {
+        return first(findTextAll(text, dir, fileName, maxEdit, minConfidence));
+    }
+
+    /**
+     * Fuzzy/convenience variant: allow up to {@code maxEdit} character errors, no
+     * confidence gate.  Returns the first element, or null.
+     */
+    public WinElement findTextFuzzy(String text, int maxEdit) throws IOException {
+        return first(findTextAll(text, Path.of("screenshots"), "screen.png", maxEdit, 0f));
+    }
+
+    /**
      * Like {@link #findText(String, Path, String)} but keeps re-capturing and
      * searching until the text appears or {@code timeoutMs} elapses.  Returns the
      * element, or null.
@@ -96,8 +113,17 @@ public final class ScreenDriver {
      * saving the capture to {@code dir}/{@code fileName} for debugging.
      */
     public List<WinElement> findTextAll(String text, Path dir, String fileName) throws IOException {
+        return findTextAll(text, dir, fileName, 0, 0f);
+    }
+
+    /**
+     * Like {@link #findTextAll(String, Path, String)} but allows up to
+     * {@code maxEdit} OCR errors per word and requires confidence >=
+     * {@code minConfidence}.  Returns elements in screen coordinates.
+     */
+    public List<WinElement> findTextAll(String text, Path dir, String fileName, int maxEdit, float minConfidence) throws IOException {
         BufferedImage img = ImageIO.read(Screenshot.captureScreen(dir, fileName));
-        List<OcrDriver.OcrWord> words = ocr.findScreenText(img, text);
+        List<OcrDriver.OcrWord> words = ocr.findScreenText(img, text, maxEdit, minConfidence);
         if (words.isEmpty()) {
             return List.of();
         }

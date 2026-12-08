@@ -272,8 +272,56 @@ public final class OcrDriver {
         return filterByText(all, needle);
     }
 
-    /** Text-equality filter shared by the file and image finders. */
+    /** Text-equality filter shared by the file and image finders (exact match, no confidence gate). */
     private static List<OcrWord> filterByText(List<OcrWord> all, String needle) {
+        return filterByText(all, needle, 0, 0f);
+    }
+
+    /**
+     * Find words whose text EQUALS {@code needle}, or — when {@code maxEditDistance}
+     * ({@code maxEdit}) is {@code > 0} — is within that many single-character edits of
+     * {@code needle}.  Only words with {@code confidence >= minConfidence} are
+     * considered ({@code minConfidence} is Tesseract's 0..100 percent scale; 0 =
+     * no gate).  Best matches come first (nearest edit distance, then highest
+     * confidence).  Mapped to the image's OWN pixel coordinates.
+     */
+    public List<OcrWord> findByText(BufferedImage img, String needle, int maxEdit, float minConfidence) {
+        List<OcrWord> all = readWordsOfImage(img);
+        return filterByText(all, needle, maxEdit, minConfidence);
+    }
+
+    /**
+     * Fuzzy convenience: single-word match allowing up to {@code maxEdit}
+     * character edits, no confidence gate.
+     */
+    public List<OcrWord> findByTextFuzzy(BufferedImage img, String needle, int maxEdit) {
+        return findByText(img, needle, maxEdit, 0f);
+    }
+
+    /**
+     * Screen-tuned variant of {@link #findByText(BufferedImage, String, int, float)}:
+     * higher upscale + sparse-text PSM, words in the image's OWN (screen) pixels.
+     */
+    public List<OcrWord> findScreenText(BufferedImage img, String needle, int maxEdit, float minConfidence) {
+        List<OcrWord> all = readScreenWords(img);
+        return filterByText(all, needle, maxEdit, minConfidence);
+    }
+
+    /**
+     * File-based variant of {@link #findByText(BufferedImage, String, int, float)},
+     * mapped to ORIGINAL screenshot coordinates.
+     */
+    public List<OcrWord> findByText(File png, String needle, int maxEdit, float minConfidence) {
+        List<OcrWord> all = readWords(png);
+        return filterByText(all, needle, maxEdit, minConfidence);
+    }
+
+    /**
+     * General matcher: exact equality OR, when {@code maxEdit > 0}, edit distance
+     * {@code <= maxEdit}.  {@code minConfidence} gate is Tesseract percent 0..100.
+     * Best matches first for the single-word case.
+     */
+    private static List<OcrWord> filterByText(List<OcrWord> all, String needle, int maxEdit, float minConfidence) {
         List<OcrWord> out = new ArrayList<>();
         String target = needle.trim();
         if (target.isEmpty()) {
@@ -287,7 +335,8 @@ public final class OcrDriver {
                 for (int start = 0; start + want.length <= n; start++) {
                     boolean ok = true;
                     for (int k = 0; k < want.length; k++) {
-                        if (!line.words.get(start + k).text.equalsIgnoreCase(want[k])) {
+                        MatchScore sc = scoreWord(line.words.get(start + k), want[k], maxEdit, minConfidence);
+                        if (!sc.matched) {
                             ok = false;
                             break;
                         }
@@ -299,13 +348,97 @@ public final class OcrDriver {
                 }
             }
         } else {
+            List<Scored> scored = new ArrayList<>();
             for (OcrWord w : all) {
-                if (w.text.equalsIgnoreCase(target)) {
-                    out.add(w);
+                MatchScore sc = scoreWord(w, target, maxEdit, minConfidence);
+                if (sc.matched) {
+                    scored.add(new Scored(w, sc.distance));
                 }
+            }
+            if (maxEdit > 0) { // best first: nearest edit distance, then highest confidence
+                scored.sort((a, b) -> {
+                    int c = Integer.compare(a.distance, b.distance);
+                    return c != 0 ? c : Float.compare(b.w.confidence, a.w.confidence);
+                });
+            }
+            for (Scored s : scored) {
+                out.add(s.w);
             }
         }
         return out;
+    }
+
+    /** Match one OCR word to one needle token (fuzzy + confidence). */
+    private static MatchScore scoreWord(OcrWord w, String target, int maxEdit, float minConfidence) {
+        if (w.confidence < minConfidence) {
+            return MatchScore.no();
+        }
+        if (w.text.equalsIgnoreCase(target)) {
+            return new MatchScore(true, 0);
+        }
+        if (maxEdit > 0) {
+            int d = levenshtein(w.text.toLowerCase(), target.toLowerCase());
+            if (d <= maxEdit) {
+                return new MatchScore(true, d);
+            }
+        }
+        return MatchScore.no();
+    }
+
+    /** True when two strings are equal or within {@code maxEdit} single-char edits. */
+    public static boolean fuzzyEquals(String a, String b, int maxEdit) {
+        if (a == null || b == null) {
+            return false;
+        }
+        if (a.equalsIgnoreCase(b)) {
+            return true;
+        }
+        return maxEdit > 0 && levenshtein(a.toLowerCase(), b.toLowerCase()) <= maxEdit;
+    }
+
+    /** Classic Levenshtein edit distance (case-sensitive; pass lowercased strings). */
+    public static int levenshtein(String a, String b) {
+        int m = a.length(), n = b.length();
+        int[] prev = new int[n + 1];
+        int[] cur = new int[n + 1];
+        for (int j = 0; j <= n; j++) {
+            prev[j] = j;
+        }
+        for (int i = 1; i <= m; i++) {
+            cur[0] = i;
+            for (int j = 1; j <= n; j++) {
+                int cost = a.charAt(i - 1) == b.charAt(j - 1) ? 0 : 1;
+                cur[j] = Math.min(Math.min(cur[j - 1] + 1, prev[j] + 1), prev[j - 1] + cost);
+            }
+            int[] tmp = prev;
+            prev = cur;
+            cur = tmp;
+        }
+        return prev[n];
+    }
+
+    private static final class Scored {
+        final OcrWord w;
+        final int distance;
+
+        Scored(OcrWord w, int distance) {
+            this.w = w;
+            this.distance = distance;
+        }
+    }
+
+    private static final class MatchScore {
+        final boolean matched;
+        final int distance;
+
+        MatchScore(boolean matched, int distance) {
+            this.matched = matched;
+            this.distance = distance;
+        }
+
+        static MatchScore no() {
+            return new MatchScore(false, Integer.MAX_VALUE);
+        }
     }
 
     /**

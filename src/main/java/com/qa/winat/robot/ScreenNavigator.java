@@ -68,10 +68,41 @@ public final class ScreenNavigator {
         File shot = window.screenshot(Path.of("screenshots"), "nav_find.png");
         List<OcrDriver.OcrWord> words = ocr.findByText(shot, text);
         if (words.isEmpty()) {
-            throw new IllegalStateException("OCR did not find text '" + text + "' on " + window);
+            return null;   // align with ScreenDriver: not-found -> null, not an exception
         }
         OcrDriver.OcrWord w = words.get(0);
         return new WinElement(window, w.box, ocr);
+    }
+
+    /**
+     * Like {@link #findText(WinWindow, String)} but allows up to {@code maxEdit}
+     * OCR errors per word and requires confidence >= {@code minConfidence}.
+     * Returns the element, or null.
+     */
+    public WinElement findText(WinWindow window, String text, int maxEdit, float minConfidence) throws IOException {
+        File shot = window.screenshot(Path.of("screenshots"), "nav_find.png");
+        List<OcrDriver.OcrWord> words = ocr.findByText(shot, text, maxEdit, minConfidence);
+        if (words.isEmpty()) {
+            return null;
+        }
+        OcrDriver.OcrWord w = words.get(0);
+        return new WinElement(window, w.box, ocr);
+    }
+
+    /**
+     * Fuzzy convenience on a window: allow up to {@code maxEdit} character errors,
+     * no confidence gate.  Returns the element, or null.
+     */
+    public WinElement findTextFuzzy(WinWindow window, String text, int maxEdit) throws IOException {
+        return findText(window, text, maxEdit, 0f);
+    }
+
+    /**
+     * Like {@link #findText(WinWindow, String, int, float)} but keeps re-capturing
+     * and searching until the text appears or {@code timeoutMs} elapses.
+     */
+    public WinElement findText(WinWindow window, String text, int maxEdit, float minConfidence, long timeoutMs) throws Exception {
+        return Waiting.waitFor(() -> findText(window, text, maxEdit, minConfidence), timeoutMs);
     }
 
     /**
@@ -80,13 +111,7 @@ public final class ScreenNavigator {
      * null if it never appears.
      */
     public WinElement findText(WinWindow window, String text, long timeoutMs) throws Exception {
-        return Waiting.waitFor(() -> {
-            try {
-                return findText(window, text);
-            } catch (IllegalStateException e) {
-                return null;
-            }
-        }, timeoutMs);
+        return Waiting.waitFor(() -> findText(window, text), timeoutMs);
     }
 
     /** All matches for text, as screenshot-coordinate boxes. */
