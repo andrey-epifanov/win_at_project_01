@@ -166,6 +166,15 @@ public final class ScreenDriver {
      * {@code region}.  Bounds are returned in SCREEN coordinates.
      */
     public List<WinElement> findTextAll(String text, Rectangle region) throws IOException {
+        return findTextAll(text, region, 0, 0f);
+    }
+
+    /**
+     * Like {@link #findTextAll(String, Rectangle)} but allows up to {@code maxEdit}
+     * OCR errors per word and requires confidence >= {@code minConfidence}.  Bounds
+     * are in SCREEN coordinates.
+     */
+    public List<WinElement> findTextAll(String text, Rectangle region, int maxEdit, float minConfidence) throws IOException {
         BufferedImage full = ImageIO.read(Screenshot.captureScreen(Path.of("screenshots"), "screen.png"));
         Rectangle clipped = clip(region, full.getWidth(), full.getHeight());
         if (clipped == null) {
@@ -173,8 +182,8 @@ public final class ScreenDriver {
         }
         BufferedImage crop = full.getSubimage(clipped.x, clipped.y, clipped.width, clipped.height);
         // Регион-кроп — это «окно» (блок формы), поэтому используем обычный
-        // OCR-режим (PSM_BLOCK), который даёт точное совпадение текста.
-        List<OcrDriver.OcrWord> words = ocr.findByText(crop, text);
+        // OCR-режим (PSM_BLOCK) с возможностью fuzzy + порога confidence.
+        List<OcrDriver.OcrWord> words = ocr.findScreenText(crop, text, maxEdit, minConfidence);
         if (words.isEmpty()) {
             return List.of();
         }
@@ -182,6 +191,15 @@ public final class ScreenDriver {
                 .map(w -> WinElement.elementAt(new Rectangle(
                         clipped.x + w.box.x, clipped.y + w.box.y, w.box.width, w.box.height), ocr))
                 .toList();
+    }
+
+    /**
+     * Like {@link #findText(String, Rectangle)} but allows up to {@code maxEdit}
+     * OCR errors per word and requires confidence >= {@code minConfidence}.
+     * Returns the first element, or null.
+     */
+    public WinElement findText(String text, Rectangle region, int maxEdit, float minConfidence) throws IOException {
+        return first(findTextAll(text, region, maxEdit, minConfidence));
     }
 
     private static Rectangle clip(Rectangle r, int w, int h) {
