@@ -29,6 +29,8 @@ public final class WinKey {
     public static final int VK_RIGHT     = 0x27;
     public static final int VK_DOWN      = 0x28;
     public static final int VK_DELETE    = 0x2E;
+    public static final int VK_A         = 0x41;
+    public static final int VK_V         = 0x56;
     public static final int VK_SHIFT     = 0x10;
     public static final int VK_CONTROL   = 0x11;
     public static final int VK_MENU      = 0x12;
@@ -51,9 +53,20 @@ public final class WinKey {
         if (value == null || value.isEmpty()) {
             return;
         }
+        // JNA does NOT allow a Structure[] array of separately-allocated objects
+        // to be passed directly to SendInput ("must use contiguous memory");
+        // sending one INPUT per call works reliably.
         for (Win32.INPUT in : buildEvents(value)) {
-            Win32.INSTANCE.SendInput(1, new Win32.INPUT[]{in}, in.size());
-            WinDriver.sleep(8);
+            int cb = in.size();
+            int sent = Win32.INSTANCE.SendInput(1, new Win32.INPUT[]{in}, cb);
+            if (sent != 1) {
+                throw new IllegalStateException(
+                        "SendInput не доставил событие (ожидалось 1, отправлено " + sent + ")");
+            }
+            // UWP-редактор (современный Блокнот) асинхронно обрабатывает
+            // синтетические события; слишком быстрая подача по одному приводит к
+            // выпадению отдельных символов.  25 мс — надёжно и приемлемо по скорости.
+            WinDriver.sleep(25);
         }
     }
 

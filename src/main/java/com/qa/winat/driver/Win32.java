@@ -80,6 +80,20 @@ public interface Win32 extends StdCallLibrary {
     // GetMenuItemInfo / GetMenuString flags
     int MF_BYPOSITION = 0x0400;
 
+    // ----- clipboard (user32) -------------------------------------------
+    int CF_UNICODETEXT = 13;
+    int GMEM_MOVEABLE  = 0x0002;
+    int GMEM_ZEROINIT  = 0x0040;
+
+    /** Open the clipboard; returns false if owned by another process. */
+    boolean OpenClipboard(Pointer hWndNewOwner);
+    boolean CloseClipboard();
+    boolean EmptyClipboard();
+    /** Return the handle for a clipboard format (owned by the clipboard). */
+    Pointer GetClipboardData(int uFormat);
+    /** Set clipboard data; the handle becomes owned by the clipboard. */
+    Pointer SetClipboardData(int uFormat, Pointer hMem);
+
     interface WNDENUMPROC extends StdCallLibrary.StdCallCallback {
         boolean callback(Pointer hWnd, Pointer lParam);
     }
@@ -144,6 +158,10 @@ public interface Win32 extends StdCallLibrary {
     class INPUT extends Structure {
         public int type;              // INPUT_KEYBOARD = 1
         public KEYBDINPUT ki;
+        // SendInput on x64 requires cbSize == sizeof(INPUT) == 40 bytes; the
+        // native INPUT contains a 32-byte union (MOUSEINPUT), while our
+        // KEYBDINPUT is only 24 bytes, so pad to the real native size.
+        public byte[] unionPad = new byte[8];
 
         public INPUT() {
             super();
@@ -158,7 +176,7 @@ public interface Win32 extends StdCallLibrary {
 
         @Override
         protected java.util.List<String> getFieldOrder() {
-            return Arrays.asList("type", "ki");
+            return Arrays.asList("type", "ki", "unionPad");
         }
     }
 

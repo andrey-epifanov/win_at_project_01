@@ -20,8 +20,22 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * пока целевой контрол ещё не получил фокус.  Мы перешли на {@code SendInput}
  * + {@code KEYEVENTF_UNICODE}: ввод не зависит от раскладки/модификаторов и
  * код-юниты идут как есть.  Этот тест проверяет сам генератор событий.
+ *
+ * <p><b>Размер структуры.</b> Нативный {@code INPUT} на 64-битной Windows имеет
+ * размер 40 байт; {@code SendInput} требует {@code cbSize == sizeof(INPUT)},
+ * поэтому {@link Win32.INPUT#size()} обязан быть 40, иначе события отклоняются.
  */
 class WinKeyTypeTest {
+
+    @Test
+    @DisplayName("INPUT для SendInput на x64 имеет нативный размер 40 байт")
+    void inputStructHasNativeSize() {
+        Win32.INPUT in = new Win32.INPUT(Win32.INPUT_KEYBOARD,
+                new Win32.KEYBDINPUT((short) 0, (short) 'A', Win32.KEYEVENTF_UNICODE));
+        // Нативный sizeof(INPUT) == 40 байт на 64-бит Windows. Если меньше,
+        // SendInput вернёт 0 и ввод молча не доходит.
+        assertEquals(40, in.size(), "sizeof(INPUT) должен быть 40 (x64)");
+    }
 
     @Test
     @DisplayName("buildEvents не теряет ни один символ и создаёт KEYDOWN+KEYUP на каждый")

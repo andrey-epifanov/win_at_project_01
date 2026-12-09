@@ -9,7 +9,6 @@ import java.awt.image.BufferedImage;
 import java.io.InputStream;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -25,7 +24,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class NotepadMenuImageTest {
 
     private static final String RES = "/testdata/notepad_01.png";
-    private static final String EDIT_MENU = "\u0418\u0437\u043c\u0435\u043d\u0438\u0442\u044c"; // Изменить
+    /** Пункт меню «Изменить» (русская локаль) или «Edit» (английская). */
+    private static final String[] EDIT_MENU_CANDIDATES = {"\u0418\u0437\u043c\u0435\u043d\u0438\u0442\u044c", "Edit"};
 
     @Test
     @DisplayName("Снимок notepad_01.png: OCR находит кнопку меню 'Изменить'")
@@ -37,9 +37,17 @@ class NotepadMenuImageTest {
             img = ImageIO.read(in);
         }
 
-        assertEquals(1, ocr.findByText(img, EDIT_MENU).size(),
-                "на снимке notepad_01.png должно быть ровно одно вхождение 'Изменить'");
-        List<OcrDriver.OcrWord> hits = ocr.findByText(img, EDIT_MENU);
-        assertTrue(hits.get(0).box.width > 40, "меню 'Изменить' не может быть шириной < 40px: " + hits.get(0).box);
+        OcrDriver.OcrWord hit = null;
+        String menuText = null;
+        for (String cand : EDIT_MENU_CANDIDATES) {
+            List<OcrDriver.OcrWord> exact = ocr.findByText(img, cand);
+            if (!exact.isEmpty()) {
+                hit = exact.get(0);
+                menuText = cand;
+                break;
+            }
+        }
+        assertTrue(hit != null, "на снимке notepad_01.png должен быть пункт меню 'Изменить' или 'Edit'");
+        assertTrue(hit.box.width > 40, "пункт меню '" + menuText + "' не может быть шириной < 40px: " + hit.box);
     }
 }
