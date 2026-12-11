@@ -1,4 +1,4 @@
-package com.qa.reporttest.samples;
+package com.qa.reporttest.notepad;
 
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.DisplayName;
@@ -142,7 +142,7 @@ class NotepadScreenByImageTest {
                 if (t.contains("Notepad++") || t.contains("Notepad Plus")) {
                     continue;
                 }
-                if (t.contains("Блокнот") || t.toLowerCase().equals("notepad")
+                if (t.contains("\u0411\u043b\u043e\u043a\u043d\u043e\u0442") || t.toLowerCase().equals("notepad")
                         || t.toLowerCase().contains(" - notepad")) {
                     return w;
                 }

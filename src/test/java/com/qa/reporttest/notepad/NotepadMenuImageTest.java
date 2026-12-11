@@ -1,4 +1,4 @@
-package com.qa.reporttest.unit;
+package com.qa.reporttest.notepad;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

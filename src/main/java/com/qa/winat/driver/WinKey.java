@@ -44,6 +44,29 @@ public final class WinKey {
     }
 
     /**
+     * Press and release a virtual key via {@code SendInput} (not {@code keybd_event}).
+     *
+     * <p>Modern Win11 Notepad (UWP) drives its editor and flyout menus via
+     * {@code SendInput}; legacy {@code keybd_event} may be swallowed.  Mirrors
+     * {@link #type(String)}.  Use for menu navigation (DOWN/UP/ENTER) on UWP.
+     */
+    public static void pressSendInput(int vk) {
+        sendVk((short) vk, 0);
+        sendVk((short) vk, KEYEVENTF_KEYUP);
+    }
+
+    private static void sendVk(short vk, int flags) {
+        Win32.INPUT in = new Win32.INPUT(Win32.INPUT_KEYBOARD, new Win32.KEYBDINPUT(vk, (short) 0, flags));
+        int cb = in.size();
+        int sent = Win32.INSTANCE.SendInput(1, new Win32.INPUT[]{in}, cb);
+        if (sent != 1) {
+            throw new IllegalStateException(
+                    "SendInput не доставил событие (ожидалось 1, отправлено " + sent + ")");
+        }
+        WinDriver.sleep(25);
+    }
+
+    /**
      * Type a string by synthesising key presses via {@code SendInput} with
      * {@code KEYEVENTF_UNICODE}, which is layout-independent and does not depend
      * on {@code VkKeyScan} / shift-state mapping.  Reaches the FOREGROUND window —
