@@ -52,6 +52,7 @@ public final class OcrDriver {
     private static final double UPSCALE_SCREEN = 3.0d;   // whole-desktop capture
     private static final int PSM_BLOCK = 6;              // assume a single block of text
     private static final int PSM_SPARSE = 11;            // sparse text scattered on screen
+    private static final int MIN_WORD_HEIGHT = 4;        // ignore <4px(h) slivers: dashes/lines, not text
 
     private final ITesseract tesseract;
 
@@ -551,6 +552,15 @@ public final class OcrDriver {
                     (int) Math.round(top * sy),
                     (int) Math.round(width * sx),
                     (int) Math.round(height * sy));
+            // Thin horizontal slivers (height < MIN_WORD_HEIGHT in ORIGINAL pixels)
+            // are decorative separator lines / residual edges, not real text.  Dropping
+            // them is essential for multi-word phrase matching, because such a sliver
+            // can sit between two real words on the same line and break the contiguous
+            // run the matcher looks for (e.g. "Образцы отчетов" is recognised with a
+            // spurious 2px-high "Обрезцы" between the two real words).
+            if (box.height < MIN_WORD_HEIGHT) {
+                continue;
+            }
             out.add(new OcrWord(text, box, conf));
         }
         return out;
