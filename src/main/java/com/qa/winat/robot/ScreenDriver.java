@@ -42,6 +42,11 @@ public final class ScreenDriver {
         this.ocr = ocr;
     }
 
+    /** OCR, используемый этим драйвером (для построения таблиц/ячеек). */
+    public OcrDriver ocr() {
+        return ocr;
+    }
+
     // ===== capture =======================================================
 
     /** Capture the whole desktop and return the screenshot PNG. */

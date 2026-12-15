@@ -65,6 +65,17 @@ public final class WinElement {
         this.bounds = new Rectangle(screenBounds);
     }
 
+    /**
+     * Защищённый конструктор для подклассов (например, {@link WinTable}),
+     * которые хотят быть «большим элементом» и наследовать геометрию/OCR.
+     * Поддерживает оба пространства координат: оконное (с window) и экранное.
+     */
+    protected WinElement(WinWindow window, Rectangle bounds, OcrDriver ocr, boolean screenSpace) {
+        this.window = screenSpace ? null : window;
+        this.ocr = ocr;
+        this.bounds = new Rectangle(bounds);
+    }
+
     /** Элемент по экранным координатам (без привязки к окну). */
     public static WinElement elementAt(Rectangle screenBounds, OcrDriver ocr) {
         return new WinElement(screenBounds, ocr);
@@ -106,6 +117,28 @@ public final class WinElement {
     /** Базовый прямоугольник элемента в клиентских пикселях окна. */
     public Rectangle bounds() {
         return new Rectangle(bounds);
+    }
+
+    /** Окно-владелец (null для безоконных/экранных элементов). */
+    public WinWindow window() {
+        return window;
+    }
+
+    /** OCR, используемый этим элементом. */
+    public OcrDriver ocr() {
+        return ocr;
+    }
+
+    /**
+     * Фабрика элемента в ТОМ ЖЕ координатном пространстве, что и этот
+     * (оконном или экранном), переиспользуя {@code window}/{@code ocr}.
+     * Удобно для дочерних объектов (ячеек таблицы, подэлементов).
+     */
+    public WinElement child(Rectangle childBounds) {
+        if (window != null) {
+            return new WinElement(window, childBounds, ocr);
+        }
+        return new WinElement(childBounds, ocr);
     }
 
     /** Переприсвоить границы. */

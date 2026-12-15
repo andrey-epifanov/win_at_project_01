@@ -34,6 +34,7 @@ public final class WinKey {
     public static final int VK_SHIFT     = 0x10;
     public static final int VK_CONTROL   = 0x11;
     public static final int VK_MENU      = 0x12;
+    public static final int VK_F8        = 0x77;
 
     private static final int KEYEVENTF_KEYUP = 0x0002;
 
