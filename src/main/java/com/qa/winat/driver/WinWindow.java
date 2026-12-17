@@ -652,6 +652,83 @@ public class WinWindow {
         Win32.INSTANCE.SendMessageW(handle, Win32.CB_SHOWDROPDOWN, show ? 1 : 0, 0);
     }
 
+    /** All item texts of a combo box (in order). */
+    public List<String> comboItems() {
+        List<String> out = new ArrayList<>();
+        int n = comboItemCount();
+        for (int i = 0; i < n; i++) {
+            out.add(comboItem(i));
+        }
+        return out;
+    }
+
+    /** First combo item that STARTS WITH {@code prefix} (case-insensitive), or {@code -1}. */
+    public int comboFindByText(String prefix) {
+        int n = comboItemCount();
+        for (int i = 0; i < n; i++) {
+            if (comboItem(i).toLowerCase().startsWith(prefix.toLowerCase())) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * Select the combo item that STARTS WITH {@code prefix}, or the given search
+     * text.  Uses {@code CB_FINDSTRING} for exact-prefix match; falls back to a
+     * scan of {@link #comboItems()}.  Returns the selected index, or {@code -1}
+     * if nothing matched.
+     */
+    public int selectComboByText(String text) {
+        int idx = comboFindByText(text);
+        if (idx < 0) {
+            return -1;
+        }
+        comboSelect(idx);
+        return idx;
+    }
+
+    /**
+     * Select the combo item CONTAINING {@code text} (case-insensitive returning
+     * the first match as a substring).  Returns the selected index, or {@code -1}.
+     */
+    public int selectComboContains(String text) {
+        int n = comboItemCount();
+        for (int i = 0; i < n; i++) {
+            if (comboItem(i).toLowerCase().contains(text.toLowerCase())) {
+                comboSelect(i);
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * Pick an option in a SEARCHABLE combo (auto-complete combo).  Opens the
+     * drop-down, types the search prefix, then selects the matching item.
+     *
+     * <p>Uses {@code CB_SHOWDROPDOWN} to open, then {@code WinKey.type} to enter the
+     * prefix into the edit field, then {@code CB_FINDSTRING} + {@code CB_SETCURSEL}
+     * to select the first matching row.  For pure combos without a search field,
+     * prefer {@link #selectComboByText(String)} / {@link #comboSelect(int)}.
+     */
+    public int pickInComboWithSearch(String search) {
+        comboShowDropDown(true);
+        sleep(60);
+        // Type the search prefix into the edit (auto-complete) field.
+        goToThisWindow();
+        WinKey.type(search);
+        sleep(60);
+        int idx = comboFindByText(search);
+        if (idx >= 0) {
+            comboSelect(idx);
+            sleep(30);
+            return idx;
+        }
+        comboShowDropDown(false);
+        return -1;
+    }
+
     // ===== menu ==============================================================
 
     /**

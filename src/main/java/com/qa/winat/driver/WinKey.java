@@ -34,6 +34,7 @@ public final class WinKey {
     public static final int VK_SHIFT     = 0x10;
     public static final int VK_CONTROL   = 0x11;
     public static final int VK_MENU      = 0x12;
+    public static final int VK_S         = 0x53;
     public static final int VK_F8        = 0x77;
 
     private static final int KEYEVENTF_KEYUP = 0x0002;
@@ -126,6 +127,21 @@ public final class WinKey {
         event((byte) vk, false);
         event((byte) vk, true);
         event((byte) modifierVk, true);
+    }
+
+    /** Hold two modifiers, tap the key, release in reverse (e.g. Ctrl+Shift+S). */
+    public static void chord(int mod1, int mod2, int vk) {
+        event((byte) mod1, false);
+        event((byte) mod2, false);
+        event((byte) vk, false);
+        event((byte) vk, true);
+        event((byte) mod2, true);
+        event((byte) mod1, true);
+    }
+
+    /** Ctrl+Shift+{@code vk} (e.g. Ctrl+Shift+S = Save As). */
+    public static void ctrlShift(int vk) {
+        chord(VK_CONTROL, VK_SHIFT, vk);
     }
 
     private static void event(byte vk, boolean keyUp) {

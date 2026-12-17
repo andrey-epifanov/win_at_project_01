@@ -59,6 +59,9 @@ public interface Win32 extends StdCallLibrary {
     int CB_GETLBTEXT  = 0x0148;
     int CB_GETLBTEXTLEN = 0x0149;
     int CB_SHOWDROPDOWN = 0x014F;
+    int CB_FINDSTRING = 0x014C;    // find the index of an item starting with the given prefix
+    int CB_SELECTSTRING = 0x014D;  // select the item matching the given prefix
+    int CB_SETEDITSEL = 0x0142;    // select text inside the edit field of the combo
 
     // Status bar messages
     int SB_GETTEXTLENGTH = 0x0401;

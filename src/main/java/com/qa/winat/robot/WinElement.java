@@ -255,6 +255,91 @@ public final class WinElement {
         return this;
     }
 
+    // ===== combo box (селект) ===========================================
+
+    /** InWinWindow-контрол, если элемент привязан к окну (для комбо/кликов). */
+    public WinWindow winWindow() {
+        return window;
+    }
+
+    /** True, если элемент является Win32 ComboBox (класс ComboBox/ComboLBox). */
+    public boolean isComboBox() {
+        return window != null && window.isComboBox();
+    }
+
+    /** Количество вариантов в селекте. */
+    public int comboItemCount() {
+        requireWindow();
+        return window.comboItemCount();
+    }
+
+    /** Все варианты селекта (в порядке следования). */
+    public java.util.List<String> comboItems() {
+        requireWindow();
+        return window.comboItems();
+    }
+
+    /** Текущий выбранный индекс селекта, или -1. */
+    public int comboSelectedIndex() {
+        requireWindow();
+        return window.comboSelectedIndex();
+    }
+
+    /** Текст варианта по индексу. */
+    public String comboItem(int index) {
+        requireWindow();
+        return window.comboItem(index);
+    }
+
+    /** Выбрать вариант по индексу. */
+    public WinElement comboSelect(int index) {
+        requireWindow();
+        window.comboSelect(index);
+        return this;
+    }
+
+    /** Открыть/закрыть выпадающий список селекта. */
+    public WinElement comboShowDropDown(boolean show) {
+        requireWindow();
+        window.comboShowDropDown(show);
+        return this;
+    }
+
+    /** Найти индекс варианта по префиксу (case-insensitive), или -1. */
+    public int comboFindByText(String prefix) {
+        requireWindow();
+        return window.comboFindByText(prefix);
+    }
+
+    /** Выбрать вариант по префиксу. Возвращает индекс или -1. */
+    public int selectComboByText(String text) {
+        requireWindow();
+        return window.selectComboByText(text);
+    }
+
+    /** Выбрать вариант по подстроке (case-insensitive). Возвращает индекс или -1. */
+    public int selectComboContains(String text) {
+        requireWindow();
+        return window.selectComboContains(text);
+    }
+
+    /**
+     * Селект с поиском: открыть dropdown, ввести {@code search}, выбрать
+     * подходящий вариант. Возвращает индекс или -1. См.
+     * {@link WinWindow#pickInComboWithSearch(String)}.
+     */
+    public int pickInComboWithSearch(String search) {
+        requireWindow();
+        return window.pickInComboWithSearch(search);
+    }
+
+    /** Бросить исключение, если элемент не привязан к окну (нет HWND). */
+    private void requireWindow() {
+        if (window == null) {
+            throw new IllegalStateException("WinElement не привязан к окну; комбо-операции недоступны");
+        }
+    }
+
     // ===== текст из скриншота и границ ==================================
 
     /** OCR-текст, прочитанный из обрезанного скриншота {@link #bounds()}. */
